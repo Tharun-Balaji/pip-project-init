@@ -9,13 +9,13 @@ A helper script for initializing Python projects that use **pip**.
 
 1. Creates the project folder and `.venv` if needed
 2. Checks that pip is available
-3. Installs the latest Black and isort
+3. Installs the latest Black, isort and Flake8
 4. Pins their versions in `requirements-dev.txt`
 5. Creates or extends `.gitignore`
-6. Copies the Black and isort settings to `pyproject.toml` (never overwrites one)
+6. Copies the settings to `pyproject.toml` and `.flake8` (never overwrites them)
 7. Commits as "Project initialized" if Git is installed
 
-In an existing Git repository, only the three files it manages are committed.
+In an existing Git repository, only the four files it manages are committed.
 
 ## Requirements
 
@@ -37,6 +37,7 @@ On macOS or Linux, use `python3`.
 Edit these before running the script:
 
 - `tools_config.toml`: Black and isort settings
+- `flake8_config.ini`: Flake8 settings
 - `gitignore_template.txt`: entries for `.gitignore`
 
 ## Formatting your code
@@ -46,6 +47,7 @@ Activate the project's virtual environment, then run:
 ```
 python -m isort .
 python -m black .
+python -m flake8
 ```
 
 ## Tested on

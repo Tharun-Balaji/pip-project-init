@@ -1,4 +1,4 @@
-"""Initialize a Python project: venv, Black, isort, .gitignore, git.
+"""Initialize a Python project: venv, Black, isort, Flake8, .gitignore, git.
 
 Usage:
     python init_project.py "C:\\path\\to\\project"
@@ -11,8 +11,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-PACKAGES = ["black", "isort"]
+PACKAGES = ["black", "isort", "flake8"]
 CONFIG = Path(__file__).resolve().with_name("tools_config.toml")
+FLAKE8 = CONFIG.with_name("flake8_config.ini")
 GITIGNORE = CONFIG.with_name("gitignore_template.txt")
 
 
@@ -69,6 +70,16 @@ def write_pyproject(project):
     print("Copied settings to pyproject.toml")
 
 
+def write_flake8(project):
+    """Copy the Flake8 config to the project as .flake8."""
+    target = project / ".flake8"
+    if target.exists():
+        print(".flake8 already exists, so it was left unchanged.")
+        return
+    shutil.copy(FLAKE8, target)
+    print("Copied settings to .flake8")
+
+
 def update_requirements(project, python):
     path = project / "requirements-dev.txt"
     lines = read_text(path).splitlines() if path.exists() else []
@@ -119,7 +130,7 @@ def commit_project(project):
     else:
         # Existing repo: commit only the files this script manages
         print("Git repository already initialized.")
-        names = [".gitignore", "requirements-dev.txt", "pyproject.toml"]
+        names = [".gitignore", "requirements-dev.txt", "pyproject.toml", ".flake8"]
         files = [name for name in names if (project / name).exists()]
 
     run(*git, "add", "--", *files)
@@ -143,7 +154,7 @@ def step(number, message):
 def main():
     # Read the project folder path from the command line
     parser = argparse.ArgumentParser(
-        description="Initialize a Python project: venv, Black, isort, .gitignore, git."
+        description="Initialize a Python project: venv, Black, isort, Flake8, .gitignore, git."
     )
     parser.add_argument("path", help="path to the project folder")
     args = parser.parse_args()
@@ -151,7 +162,7 @@ def main():
 
     # Step 1: make sure the template files are next to this script
     step(1, "Checking template files")
-    for file in (CONFIG, GITIGNORE):
+    for file in (CONFIG, FLAKE8, GITIGNORE):
         if not file.is_file():
             sys.exit(f"Error: {file.name} is missing next to the script.")
 
@@ -180,8 +191,9 @@ def main():
     update_gitignore(project)
 
     # Step 8: save the Black and isort settings
-    step(8, "Writing pyproject.toml")
+    step(8, "Writing pyproject.toml and .flake8")
     write_pyproject(project)
+    write_flake8(project)
 
     # Step 9: commit the result, only when git is installed
     step(9, "Committing with git")
@@ -193,6 +205,8 @@ def main():
     print("\nDone. To format the project, run these from its folder:")
     print(f'  "{python}" -m isort .')
     print(f'  "{python}" -m black .')
+    print("To check for problems:")
+    print(f'  "{python}" -m flake8')
 
 
 if __name__ == "__main__":
