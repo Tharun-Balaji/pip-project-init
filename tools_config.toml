@@ -1,0 +1,7 @@
+# Edit this file to change the settings applied to projects.
+[tool.black]
+line-length = 88
+
+[tool.isort]
+profile = "black"
+line_length = 88
