@@ -17,13 +17,22 @@ FLAKE8 = CONFIG.with_name("flake8_config.ini")
 GITIGNORE = CONFIG.with_name("gitignore_template.txt")
 
 
-def run(*args, **kwargs):
+class Args(argparse.Namespace):
+    """Command-line arguments."""
+
+    path: str
+
+
+def run(
+    *args: str | Path, capture: bool = False
+) -> subprocess.CompletedProcess[str]:
     """Print a command, run it, and stop on failure."""
-    print(">", " ".join(map(str, args)), flush=True)
-    return subprocess.run([str(a) for a in args], check=True, **kwargs)
+    command = [str(arg) for arg in args]
+    print(">", " ".join(command), flush=True)
+    return subprocess.run(command, check=True, capture_output=capture, text=True)
 
 
-def venv_python(project):
+def venv_python(project: Path) -> Path:
     """Return the project's venv Python, creating .venv if there is none."""
     exe = Path("Scripts/python.exe") if os.name == "nt" else Path("bin/python")
     for name in (".venv", "venv"):
@@ -35,7 +44,7 @@ def venv_python(project):
     return project / ".venv" / exe
 
 
-def check_pip(python):
+def check_pip(python: Path) -> None:
     result = subprocess.run(
         [str(python), "-m", "pip", "--version"], capture_output=True
     )
@@ -46,7 +55,7 @@ def check_pip(python):
         )
 
 
-def read_text(path):
+def read_text(path: Path) -> str:
     data = path.read_bytes()
     # Windows PowerShell's ">" writes UTF-16
     if data.startswith((b"\xff\xfe", b"\xfe\xff")):
@@ -54,13 +63,13 @@ def read_text(path):
     return data.decode("utf-8-sig")
 
 
-def backup(path):
+def backup(path: Path) -> None:
     if path.exists():
         shutil.copy2(path, path.with_name(path.name + ".bak"))
         print(f"Backed up {path.name} to {path.name}.bak")
 
 
-def write_pyproject(project):
+def write_pyproject(project: Path) -> None:
     """Copy the config file to the project as pyproject.toml."""
     target = project / "pyproject.toml"
     if target.exists():
@@ -70,7 +79,7 @@ def write_pyproject(project):
     print("Copied settings to pyproject.toml")
 
 
-def write_flake8(project):
+def write_flake8(project: Path) -> None:
     """Copy the Flake8 config to the project as .flake8."""
     target = project / ".flake8"
     if target.exists():
@@ -80,11 +89,11 @@ def write_flake8(project):
     print("Copied settings to .flake8")
 
 
-def update_requirements(project, python):
+def update_requirements(project: Path, python: Path) -> None:
     path = project / "requirements-dev.txt"
     lines = read_text(path).splitlines() if path.exists() else []
 
-    frozen = run(python, "-m", "pip", "freeze", capture_output=True, text=True)
+    frozen = run(python, "-m", "pip", "freeze", capture=True)
     pins = {
         line.split("==")[0].lower(): line
         for line in frozen.stdout.splitlines()
@@ -100,7 +109,7 @@ def update_requirements(project, python):
     print("Pinned:", ", ".join(pins[package] for package in PACKAGES))
 
 
-def update_gitignore(project):
+def update_gitignore(project: Path) -> None:
     path = project / ".gitignore"
     old = read_text(path).splitlines() if path.exists() else []
     new = [line for line in read_text(GITIGNORE).splitlines() if line not in old]
@@ -112,7 +121,7 @@ def update_gitignore(project):
         print(".gitignore is already up to date")
 
 
-def commit_project(project):
+def commit_project(project: Path) -> None:
     """Create a git repo if needed and commit the project setup."""
     if not shutil.which("git"):
         print("Git is not installed, skipping.")
@@ -144,18 +153,18 @@ def commit_project(project):
               "user.name and user.email with git config, then run again.")
 
 
-def step(number, message):
+def step(number: int, message: str) -> None:
     """Print a numbered progress log."""
     print(f"\n[{number}/9] {message}", flush=True)
 
 
-def main():
+def main() -> None:
     # Read the project folder path from the command line
     parser = argparse.ArgumentParser(
         description="Initialize a Python project: venv, Black, isort, Flake8, .gitignore, git."
     )
     parser.add_argument("path", help="path to the project folder")
-    args = parser.parse_args()
+    args = parser.parse_args(namespace=Args())
     project = Path(args.path.strip('"')).expanduser().resolve()
 
     # Step 1: make sure the template files are next to this script
