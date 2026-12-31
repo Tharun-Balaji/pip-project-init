@@ -83,8 +83,6 @@ def write_flake8(project):
 def update_requirements(project, python):
     path = project / "requirements-dev.txt"
     lines = read_text(path).splitlines() if path.exists() else []
-    if not path.exists() and (project / "requirements.txt").exists():
-        lines.append("-r requirements.txt")
 
     frozen = run(python, "-m", "pip", "freeze", capture_output=True, text=True)
     pins = {
