@@ -1,51 +1,47 @@
-# freeze.ps1
-# Rebuilds requirements.txt from a clean virtual environment,
-# so dev-only packages never get included.
-# Run from the project folder:
-#   powershell -ExecutionPolicy Bypass -File .\freeze.ps1
-
-# Stop on PowerShell errors
 $ErrorActionPreference = "Stop"
 
-$venv    = "$env:TEMP\prod"               # temporary environment
-$py      = "$venv\Scripts\python.exe"     # its Python interpreter
-$logFile = "freeze.log"
+Write-Host "Starting freeze..." -ForegroundColor Cyan
 
-# Print a message and append it to the log file
-function Write-Log($message) {
-    $line = "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  $message"
-    Write-Host $line
-    Add-Content -Path $logFile -Value $line
-}
-
-# Native commands (python, pip) don't stop the script on failure, so check them
-function Assert-Success($step) {
-    if ($LASTEXITCODE -ne 0) {
-        Write-Log "ERROR: $step failed. requirements.txt was not changed."
-        exit 1
+# 1. Activate .venv only if no virtual environment is already active
+if (-not $env:VIRTUAL_ENV) {
+    $activate = ".\.venv\Scripts\Activate.ps1"
+    if (-not (Test-Path $activate)) {
+        throw "No .venv found in $(Get-Location). Create it with: python -m venv .venv"
     }
+    Write-Host "Activating .venv"
+    . $activate
+}
+Write-Host "Using environment: $env:VIRTUAL_ENV"
+
+# 2. Get package names from requirements-dev.txt
+Write-Host "Reading requirements-dev.txt"
+$dev = Get-Content requirements-dev.txt |
+    Where-Object { $_ -match '^\s*[A-Za-z0-9]' } |
+    ForEach-Object { ($_ -split '[=<>!~\[; #]')[0].Trim() -replace '[_.]', '-' }
+
+# 3. List installed packages
+Write-Host "Running pip freeze"
+$packages = python -m pip freeze
+if ($LASTEXITCODE -ne 0) { throw "pip freeze failed, requirements.txt not changed" }
+
+# 4. Sort each package into "added" or "skipped"
+$added = @()
+$skipped = @()
+foreach ($package in $packages) {
+    # Take just the name, e.g. "pytest==8.0.0" -> "pytest"
+    $name = ($package -split '==| @ ')[0] -replace '[_.]', '-'
+
+    if ($name -in $dev) { $skipped += $package }
+    else { $added += $package }
 }
 
-Write-Log "Starting freeze"
+# 5. Show what happens to each one
+Write-Host "`nSkipped, dev packages ($($skipped.Count)):" -ForegroundColor Yellow
+$skipped | ForEach-Object { Write-Host "  - $_" -ForegroundColor Yellow }
 
-# Remove any old environment so removed packages don't linger
-if (Test-Path $venv) {
-    Write-Log "Removing old environment: $venv"
-    Remove-Item $venv -Recurse -Force
-}
+Write-Host "`nAdded to requirements.txt ($($added.Count)):" -ForegroundColor Green
+$added | ForEach-Object { Write-Host "  + $_" -ForegroundColor Green }
 
-Write-Log "Creating clean environment"
-python -m venv $venv
-Assert-Success "Creating environment"
-
-Write-Log "Installing runtime packages"
-& $py -m pip install -r requirements.txt
-Assert-Success "Package install"
-
-Write-Log "Freezing versions"
-$packages = & $py -m pip freeze
-Assert-Success "pip freeze"
-
-# Write only after every step has succeeded
-$packages | Set-Content requirements.txt
-Write-Log "Done: $(@($packages).Count) packages written to requirements.txt"
+# 6. Save the result
+$added | Set-Content requirements.txt
+Write-Host "`nDone. requirements.txt updated." -ForegroundColor Cyan
