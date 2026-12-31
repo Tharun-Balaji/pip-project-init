@@ -3,6 +3,7 @@
 Usage:
     python init_project.py "C:\\path\\to\\project"
 """
+
 import argparse
 import os
 import re
@@ -23,9 +24,7 @@ class Args(argparse.Namespace):
     path: str
 
 
-def run(
-    *args: str | Path, capture: bool = False
-) -> subprocess.CompletedProcess[str]:
+def run(*args: str | Path, capture: bool = False) -> subprocess.CompletedProcess[str]:
     """Print a command, run it, and stop on failure."""
     command = [str(arg) for arg in args]
     print(">", " ".join(command), flush=True)
@@ -128,8 +127,9 @@ def commit_project(project: Path) -> None:
         return
 
     git = ["git", "-C", str(project)]
-    check = subprocess.run(git + ["rev-parse", "--is-inside-work-tree"],
-                           capture_output=True)
+    check = subprocess.run(
+        git + ["rev-parse", "--is-inside-work-tree"], capture_output=True
+    )
     if check.returncode != 0:
         # New repo: commit everything that .gitignore allows
         run(*git, "init")
@@ -149,8 +149,10 @@ def commit_project(project: Path) -> None:
     try:
         run(*git, "commit", "-m", "Project initialized", "--", *files)
     except subprocess.CalledProcessError:
-        print("Warning: commit failed. If git asked who you are, set "
-              "user.name and user.email with git config, then run again.")
+        print(
+            "Warning: commit failed. If git asked who you are, set "
+            "user.name and user.email with git config, then run again."
+        )
 
 
 def step(number: int, message: str) -> None:
@@ -161,7 +163,10 @@ def step(number: int, message: str) -> None:
 def main() -> None:
     # Read the project folder path from the command line
     parser = argparse.ArgumentParser(
-        description="Initialize a Python project: venv, Black, isort, Flake8, .gitignore, git."
+        description=(
+            "Initialize a Python project: venv, Black, "
+            "isort, Flake8, .gitignore, git."
+        )
     )
     parser.add_argument("path", help="path to the project folder")
     args = parser.parse_args(namespace=Args())
