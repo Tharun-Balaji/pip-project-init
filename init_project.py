@@ -3,7 +3,6 @@
 Usage:
     python init_project.py "C:\\path\\to\\project"
 """
-
 import argparse
 import os
 import re
@@ -15,6 +14,8 @@ from pathlib import Path
 PACKAGES = ["black", "isort", "flake8"]
 CONFIG = Path(__file__).resolve().with_name("tools_config.toml")
 FLAKE8 = CONFIG.with_name("flake8_config.ini")
+FREEZE = CONFIG.with_name("freeze.ps1")
+README = CONFIG.with_name("readme_template.md")
 GITIGNORE = CONFIG.with_name("gitignore_template.txt")
 
 
@@ -24,7 +25,9 @@ class Args(argparse.Namespace):
     path: str
 
 
-def run(*args: str | Path, capture: bool = False) -> subprocess.CompletedProcess[str]:
+def run(
+    *args: str | Path, capture: bool = False
+) -> subprocess.CompletedProcess[str]:
     """Print a command, run it, and stop on failure."""
     command = [str(arg) for arg in args]
     print(">", " ".join(command), flush=True)
@@ -88,6 +91,32 @@ def write_flake8(project: Path) -> None:
     print("Copied settings to .flake8")
 
 
+def add_freeze_script(project: Path) -> None:
+    """Copy freeze.ps1 and make sure requirements.txt exists for it."""
+    requirements = project / "requirements.txt"
+    if not requirements.exists():
+        requirements.touch()
+        print("Created an empty requirements.txt")
+
+    target = project / "freeze.ps1"
+    if target.exists():
+        print("freeze.ps1 already exists, so it was left unchanged.")
+        return
+    shutil.copy(FREEZE, target)
+    print("Copied freeze.ps1")
+
+
+def write_readme(project: Path) -> None:
+    """Create a starter README.md named after the project folder."""
+    target = project / "README.md"
+    if target.exists():
+        print("README.md already exists, so it was left unchanged.")
+        return
+    text = read_text(README).replace("{project_name}", project.name)
+    target.write_text(text, encoding="utf-8")
+    print("Created README.md")
+
+
 def update_requirements(project: Path, python: Path) -> None:
     path = project / "requirements-dev.txt"
     lines = read_text(path).splitlines() if path.exists() else []
@@ -127,9 +156,8 @@ def commit_project(project: Path) -> None:
         return
 
     git = ["git", "-C", str(project)]
-    check = subprocess.run(
-        git + ["rev-parse", "--is-inside-work-tree"], capture_output=True
-    )
+    check = subprocess.run(git + ["rev-parse", "--is-inside-work-tree"],
+                           capture_output=True)
     if check.returncode != 0:
         # New repo: commit everything that .gitignore allows
         run(*git, "init")
@@ -137,7 +165,8 @@ def commit_project(project: Path) -> None:
     else:
         # Existing repo: commit only the files this script manages
         print("Git repository already initialized.")
-        names = [".gitignore", "requirements-dev.txt", "pyproject.toml", ".flake8"]
+        names = [".gitignore", "requirements-dev.txt", "pyproject.toml", ".flake8",
+                 "freeze.ps1", "README.md"]
         files = [name for name in names if (project / name).exists()]
 
     run(*git, "add", "--", *files)
@@ -149,10 +178,8 @@ def commit_project(project: Path) -> None:
     try:
         run(*git, "commit", "-m", "Project initialized", "--", *files)
     except subprocess.CalledProcessError:
-        print(
-            "Warning: commit failed. If git asked who you are, set "
-            "user.name and user.email with git config, then run again."
-        )
+        print("Warning: commit failed. If git asked who you are, set "
+              "user.name and user.email with git config, then run again.")
 
 
 def step(number: int, message: str) -> None:
@@ -163,10 +190,7 @@ def step(number: int, message: str) -> None:
 def main() -> None:
     # Read the project folder path from the command line
     parser = argparse.ArgumentParser(
-        description=(
-            "Initialize a Python project: venv, Black, "
-            "isort, Flake8, .gitignore, git."
-        )
+        description="Initialize a Python project: venv, Black, isort, Flake8, .gitignore, git."
     )
     parser.add_argument("path", help="path to the project folder")
     args = parser.parse_args(namespace=Args())
@@ -174,7 +198,7 @@ def main() -> None:
 
     # Step 1: make sure the template files are next to this script
     step(1, "Checking template files")
-    for file in (CONFIG, FLAKE8, GITIGNORE):
+    for file in (CONFIG, FLAKE8, FREEZE, README, GITIGNORE):
         if not file.is_file():
             sys.exit(f"Error: {file.name} is missing next to the script.")
 
@@ -203,9 +227,11 @@ def main() -> None:
     update_gitignore(project)
 
     # Step 8: save the Black and isort settings
-    step(8, "Writing pyproject.toml and .flake8")
+    step(8, "Adding config files, freeze.ps1 and README.md")
     write_pyproject(project)
     write_flake8(project)
+    add_freeze_script(project)
+    write_readme(project)
 
     # Step 9: commit the result, only when git is installed
     step(9, "Committing with git")
