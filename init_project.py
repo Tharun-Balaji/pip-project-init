@@ -191,7 +191,7 @@ def main():
         print("Warning: .isort.cfg exists and overrides pyproject.toml for isort.")
 
     print("\nDone. To format the project, run these from its folder:")
-    print(f'  "{python}" -m isort . --skip .venv --skip venv')
+    print(f'  "{python}" -m isort .')
     print(f'  "{python}" -m black .')
 
 

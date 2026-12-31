@@ -44,7 +44,7 @@ Edit these before running the script:
 Activate the project's virtual environment, then run:
 
 ```
-python -m isort . --skip .venv --skip venv
+python -m isort .
 python -m black .
 ```
 
